@@ -1,0 +1,35 @@
+x-hardening: &hardening
+  read_only: true
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  cap_drop: [ALL]
+
+services:
+  web:
+    <<: *hardening
+    image: nginx:1.27-alpine@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    ports:
+      - "8080:8080"
+    tmpfs: [/tmp, /var/cache/nginx]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+
+  db:
+    <<: *hardening
+    image: postgres:17.2
+    ports:
+      - "127.0.0.1:5432:5432"
+      - "[::1]:5433:5432"
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    secrets: [db_password]
+    user: "999:999"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+
+secrets:
+  db_password:
+    file: ./db_password.txt
