@@ -1,0 +1,51 @@
+# Deliberately insecure example for compose-audit. Do not deploy.
+services:
+  web:
+    image: nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./html:/usr/share/nginx/html:ro
+    privileged: true
+
+  db:
+    image: postgres:latest
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: changeme
+      POSTGRES_PASSWORD_FILE: /run/secrets/db
+    restart: unless-stopped
+
+  cache:
+    image: redis:7.4
+    ports:
+      - target: 6379
+        published: 6379
+    network_mode: host
+    cap_add: [NET_ADMIN, SYS_ADMIN]
+    security_opt:
+      - seccomp:unconfined
+
+  agent:
+    image: registry.example.com/team/agent:1.2.3
+    pid: host
+    user: root
+    volumes:
+      - type: bind
+        source: /
+        target: /host
+        read_only: true
+      - /etc:/host-etc
+      - data:/data
+    environment:
+      - API_TOKEN=abc123
+      - DATABASE_URL=postgres://app:changeme@db:5432/app
+      - SECRET_FROM_ENV=${SECRET_FROM_ENV}
+      - LOG_LEVEL=info
+
+volumes:
+  data:
